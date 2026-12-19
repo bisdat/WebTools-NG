@@ -1,5 +1,6 @@
 <template>
     <b-container class="m-2 mt-2">
+        <Maintenance />
         <div>   <!-- Title and desc -->
             <h2>
                 {{ $t(`Modules.PMS.Butler.Name`) }}
@@ -36,9 +37,11 @@
     const log = require("electron-log");
     import i18n from '../../../../i18n';
     import store from '../../../../store';
+    import Maintenance from './Maintenance.vue'
     import WTNGttlabel from '../../General/wtng-ttlabel.vue'
     export default {
         components: {
+            Maintenance,
             WTNGttlabel
         },
         data() {

@@ -30,3 +30,29 @@ This is a local compatibility build. It still relies on Vue 2 and Node
 integration in the renderer. Keep navigation restricted to bundled content.
 The original project's dependency audit includes legacy build tools and
 does not directly measure the packaged application.
+
+## Live maintenance
+
+Choose a connected Plex server, then open Plex Media Server → Butler scheduled
+tasks. The monitor reads activities every 15 seconds and the schedule and
+window every five minutes. Leaving the page cancels requests. Refresh checks
+activity immediately. Starting a task still requires the separate Run button.
+
+Plex activity progress can reset between titles. A credits batch count is
+the last number of candidates logged, not a remaining queue. The history
+shows at most 100 matching lines across the current and five rotated logs.
+Failed credits detections count once per logged item result. A scheduled
+film is not proof of successful analysis.
+
+The optional Linux log reader expects the server's Plex logs under
+`/srv/plex/config/Library/Application Support/Plex Media Server/Logs`.
+With WebTools-NG closed, set `Maintenance.sshHosts` in its local JSON
+configuration to an object mapping Plex machine identifiers to trusted SSH
+aliases. Leave it empty for API-only mode. The reader uses the desktop user's
+existing keys and known hosts, runs a fixed read-only command every 30 seconds
+while the page is open and keeps results in memory. No remote installation
+or Plex token transfer over SSH is required.
+
+Run `node script/linux/maintenance.test.cjs` for parser checks. The desktop
+smoke test also mounts the monitor against a loopback fixture and checks
+that stale progress clears after a simulated outage.
