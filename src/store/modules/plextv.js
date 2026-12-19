@@ -89,109 +89,50 @@ const actions = {
       }
     });
   },
-  loginToPlex({ commit }, payload){
-    log.info("[plextv.js] (loginToPlex) loginToPlex called")
-    if (payload.token === ""){
-      const data = { login: payload.username, password: payload.password };
-      if (payload.twoFA) data.verificationCode = payload.twoFA;
-      axios({
-        method: 'POST',
-        url: wtutils.plexTVApi + 'v2/users/signin',
-        data,
-        headers: wtutils.PMSHeader
-      })
-        .then(function (response) {
-          log.debug('[plextv.js] (loginToPlex) loginToPlex: Response from loginToPlex recieved');
-          commit('UPDATE_AUTHTOKEN', response.data.authToken);
-          commit('UPDATE_AUTHENTICATED', true);
-          commit('UPDATE_AVATAR', response.data.thumb);
-          commit('UPDATE_PLEXNAME', response.data.username);
-          commit('UPDATE_MeId', response.data.id);
-          commit('UPDATE_Features', response.data.subscription.features);
-          require('../../router').default.replace({name: "home"});
-      })
-        .catch(function (error) {
-          if (error.response) {
-            // The request was made and the server responded with a status code
-            // that falls out of the range of 2xx
-            log.error(`[plextv.js] (loginToPlex) status: ${error.response.status}`);
-            //log.error(`[plextv.js] (loginToPlex) data: ${JSON.stringify(error.response.data)}`);
-            // alert(error.response.data.message)
-            var data = JSON.stringify(error.response.data);
-            var objectValue = JSON.parse(data);
-            var statusCode = JSON.stringify(objectValue.errors[0].code);
-            log.error(`[plextv.js] (loginToPlex) statusCode: ${statusCode}`);
-            switch (statusCode){
-              case "1029":
-                log.error('[plextv.js] (loginToPlex) Missing 2FA code');
-                dialog.ShowMsg( i18n.t("Common.AppName"), i18n.t("Common.Ok"), i18n.t("Common.AppName"), i18n.t('Common.Login.Missing2FACode'), 'error');
-                break;
-              case "1004":
-                log.error('[plextv.js] (loginToPlex) Missing password');
-                dialog.ShowMsg( i18n.t("Common.AppName"), i18n.t("Common.Ok"), i18n.t("Common.AppName"), i18n.t('Common.Login.MissingUsrOrPwd'), 'error');
-                break;
-              default:
-                log.error('[plextv.js] (loginToPlex) Unknown error');
-                dialog.ShowMsg( i18n.t("Common.AppName"), i18n.t("Common.Ok"), i18n.t("Common.AppName"), i18n.t('Common.Login.UnknownError'), 'error');
-            }
-          } else if (error.request) {
-            // The request was made but no response was received
-            // `error.request` is an instance of XMLHttpRequest in the browser and an instance of
-            // http.ClientRequest in node.js
-            log.error('[plextv.js] (loginToPlex) Could not connect to plex.tv');
-            dialog.ShowMsg( i18n.t("Common.AppName"), i18n.t("Common.Ok"), i18n.t("Common.AppName"), i18n.t('Common.Login.LoginConnectErr'), 'error');
-          } else {
-            // Something happened in setting up the request that triggered an Error
-            log.error(`[plextv.js] (loginToPlex) ${error.message}`)
-            dialog.ShowMsg( i18n.t("Common.AppName"), i18n.t("Common.Ok"), i18n.t("Common.AppName"), error.message, 'error');
-          }})
-        } else {
-          // A token was provided
-          this.dispatch('loginToPlexWithToken', {
-            token: payload.token
-            })
-        }
-  },
-  loginToPlexWithToken({ commit }, payload){
-    log.info("[plextv.js] (loginToPlexWithToken) loginToPlex called, using a Token");
-    let header = wtutils.PMSHeader;
-    header['X-Plex-Token'] = payload.token;
-    const url = 'https://plex.tv/users/sign_in.json';
-    axios({
-      method: 'POST',
-      url: url,
-      headers: header
-    })
-      .then(function (response) {
-        log.debug(`[plextv.js] (loginToPlexWithToken) - Response recieved`);
-        commit('UPDATE_AUTHTOKEN', response.data.user.authToken);
-        commit('UPDATE_AUTHENTICATED', true);
-        commit('UPDATE_AVATAR', response.data.user.thumb);
-        commit('UPDATE_PLEXNAME', response.data.user.username);
-        commit('UPDATE_MeId', response.data.user.id);
-        commit('UPDATE_Features', response.data.user.subscription.features);
-        require('../../router').default.replace({name: "home"});
-    })
-      .catch(function (error) {
-         if (error.response) {
-          // The request was made and the server responded with a status code
-          // that falls out of the range of 2xx
-          log.error('[plextv.js] (loginToPlexWithToken) loginToPlexToken1: ' + error.response.status);
-          log.error('[plextv.js] (loginToPlexWithToken) loginToPlexToken2: ' + JSON.stringify(error.response.data));
-          dialog.ShowMsg( i18n.t("Common.AppName"), i18n.t("Common.Ok"), i18n.t("Common.AppName"), error.response.data.error, 'error');
-          //this.danger(error.response.status, error.response.data.error);
-        } else if (error.request) {
-          // The request was made but no response was received
-          // `error.request` is an instance of XMLHttpRequest in the browser and an instance of
-          // http.ClientRequest in node.js
-          // log.error('loginToPlexToken3: ' + JSON.stringify(error.request));
-          log.error('[plextv.js] (loginToPlexWithToken) Could not connect to plex.tv with a Token');
-          dialog.ShowMsg( i18n.t("Common.AppName"), i18n.t("Common.Ok"), i18n.t("Common.AppName"), i18n.t('Common.Login.LoginConnectErrToken'), 'error');
-        } else {
-          // Something happened in setting up the request that triggered an Error
-          log.error('[plextv.js] (loginToPlexWithToken) loginToPlexToken4: ' + error.message);
-          dialog.ShowMsg( i18n.t("Common.AppName"), i18n.t("Common.Ok"), i18n.t("Common.AppName"), error.message, 'error');
-        }})
+  async loginToPlex({ commit }, payload) {
+    const headers = wtutils.PMSHeader;
+    const options = {headers, timeout: 15000, maxRedirects: 0};
+    let user;
+    try {
+      if (payload.token) {
+        headers['X-Plex-Token'] = payload.token;
+        user = (await axios.get(wtutils.plexTVApi + 'v2/user', options)).data;
+      } else {
+        const data = {login: payload.username, password: payload.password};
+        if (payload.twoFA) data.verificationCode = payload.twoFA;
+        user = (await axios.post(wtutils.plexTVApi + 'v2/users/signin', data, options)).data;
+      }
+    } catch (error) {
+      const status = error.response?.status;
+      const code = error.response?.data?.errors?.[0]?.code;
+      if (payload.restore && status === 401) {
+        await require('electron').ipcRenderer.invoke('plex-session-clear');
+        return 'Saved session expired. Please sign in again.';
+      }
+      if (payload.restore) return 'Could not verify your saved sign-in. Retry or sign in manually.';
+      if (Number(code) === 1029) return 'Enter your two-factor authentication code.';
+      return status ? 'Plex declined sign-in (' + status + '). Check your details.' : 'Could not connect to Plex.';
+    }
+    const token = user?.authToken || payload.token;
+    if (!user?.id || !token) return 'Unexpected response from Plex.';
+    const {ipcRenderer} = require('electron');
+    if (!payload.restore || token !== payload.token) {
+      try {
+        if (payload.remember) await ipcRenderer.invoke('plex-session-save', token);
+        else await ipcRenderer.invoke('plex-session-clear');
+      } catch {
+        await ipcRenderer.invoke('plex-session-clear');
+        dialog.ShowMsg('WebTools-NG','OK','Session only','Desktop keyring unavailable. Sign-in will not be saved.', 'warning');
+      }
+    }
+    commit('UPDATE_AUTHTOKEN', token);
+    commit('UPDATE_AUTHENTICATED', true);
+    commit('UPDATE_AVATAR', user.thumb);
+    commit('UPDATE_PLEXNAME', user.username);
+    commit('UPDATE_MeId', user.id);
+    commit('UPDATE_Features', user.subscription?.features || []);
+    await require('../../router').default.replace({name: 'home'});
+    return '';
   },
   updatingServerAddress({ commit}, status){
     commit('UPDATE_PLEX_SELECTED_SERVER_STATUS', status)

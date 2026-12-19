@@ -10,6 +10,7 @@ const { name, productName, version, description, author } = pkg
 const deps = path.join(__dirname, 'node_modules')
 const app = { desktopName: 'webtools-ng.desktop', name, productName, version, description, author, main: 'background.js' }
 fs.mkdirSync(dir, {recursive:true})
+fs.copyFileSync(path.join(root, 'src/assets/plex-app-icon.png'), path.join(dir, 'webtools-ng.png'))
 fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify(app))
 const rev = require('child_process').execFileSync('git', ['rev-parse','--short','HEAD'], { cwd: root, encoding:'utf8' }).trim()
 fs.writeFileSync(path.join(root,'public/version.json'), JSON.stringify({rev}))

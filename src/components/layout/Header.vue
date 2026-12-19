@@ -21,6 +21,7 @@
         </b-nav-form>
     </b-navbar-nav>
 
+        <b-button size="sm" variant="outline-light" @click="signOut">Sign out</b-button>
         <b-navbar-nav class="ml-auto mr-2">
                 <b-img :src="getAvatar()" rounded="circle" alt="Circle image" width="32" height="32" class="m1"></b-img>
         </b-navbar-nav>
@@ -46,6 +47,16 @@ export default {
         }
     },
     methods: {
+        async signOut(){
+            try {
+                await require('electron').ipcRenderer.invoke('plex-session-clear');
+                window.sessionStorage.clear();
+                await this.$router.replace({name: 'login'});
+                require('electron').ipcRenderer.send('reset-session-window');
+            } catch {
+                window.alert('Could not remove the saved session. Please retry.');
+            }
+        },
         fetchServers(){
             log.info("[Headers.vue] (fetchServers) fetching servers")
             this.$store.dispatch('fetchPlexServers', store.getters.getAuthToken);

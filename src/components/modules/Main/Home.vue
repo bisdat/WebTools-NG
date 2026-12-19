@@ -97,12 +97,13 @@ export default {
     },
     // Do we need to show release notes?
     async ShowReleaseNote(){
-      if (wtutils.AppVersion != wtconfig.get('General.ShowRel', "0"))
+      const seen = wtconfig.get('General.ShowRel', '');
+      if (seen !== wtutils.ShortAppVersion && !seen.startsWith(wtutils.ShortAppVersion + '.'))
       {
         log.verbose(`Show Rel Notes`);
         this.relNoteArr = await github.ChangeLog();
         if (this.relNoteArr.length && this.$refs.showRelNote) this.$refs.showRelNote.show();
-        wtconfig.set('General.ShowRel',wtutils.AppVersion);
+        wtconfig.set('General.ShowRel',wtutils.ShortAppVersion);
       }
 
     },

@@ -1,6 +1,6 @@
 import Vue from 'vue';
 import Vuex from 'vuex';
-import VuexPersistence from 'vuex-persist';
+
 import plextv from './modules/plextv';
 import poeditor from './modules/poeditor';
 import et from './modules/et';
@@ -13,9 +13,8 @@ import downloadQueue from './modules/downloadQueue';
 
 Vue.use(Vuex);
 
-const vuexLocal = new VuexPersistence({
-  storage: window.sessionStorage,
-});
+// Retire the legacy unencrypted Vuex cache.
+window.sessionStorage.removeItem('vuex');
 
 export default new Vuex.Store({
   state: {
@@ -34,5 +33,5 @@ export default new Vuex.Store({
     time,
     downloadQueue
   },
-  plugins: [vuexLocal.plugin]
+
 })

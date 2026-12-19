@@ -56,3 +56,25 @@ or Plex token transfer over SSH is required.
 Run `node script/linux/maintenance.test.cjs` for parser checks. The desktop
 smoke test also mounts the monitor against a loopback fixture and checks
 that stale progress clears after a simulated outage.
+
+## Desktop integration and sign-in
+
+Install the AppImage as `~/Applications/WebTools-NG.AppImage`. Use
+`webtools-ng.desktop` as the launcher filename and the bundled
+`src/assets/plex-app-icon.png` as its icon. The launcher opens WebTools-NG.
+
+Keep me signed in stores a Plex token in an encrypted, owner-only file
+under Electron's user data directory. It requires an available desktop
+keyring. Sign out removes the local token. An offline startup preserves it
+for retry. A rejected token (HTTP 401) clears it. The password and 2FA code
+are used only for the initial login.
+
+To exercise the vault across two desktop processes using a dummy token,
+run from the repository root with the Linux dependencies installed.
+
+```sh
+export WTNG_TEMP_PROFILE=$(mktemp -d /tmp/wtng-session-XXXXXXXX)
+script/linux/node_modules/electron/dist/electron script/linux/session-test.cjs write
+script/linux/node_modules/electron/dist/electron script/linux/session-test.cjs read
+unset WTNG_TEMP_PROFILE
+```
