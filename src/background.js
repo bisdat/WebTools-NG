@@ -1,5 +1,5 @@
 'use strict'
-import { app, protocol, BrowserWindow, Menu} from 'electron';
+import { app, BrowserWindow, Menu} from 'electron';
 import { wtutils, wtconfig } from '../src/components/modules/General/wtutils';
 import axios from 'axios';
 import { AbortController } from "node-abort-controller";
@@ -13,11 +13,6 @@ const { ipcMain, dialog } = require('electron');
 // Sadly needs below, since part of main process, so not inherited
 log.transports.file.fileName = wtutils.logFileName;
 
-import {
-  createProtocol
-} from 'vue-cli-plugin-electron-builder/lib'
-//import installExtension, { VUEJS_DEVTOOLS } from 'electron-devtools-installer'
-
 const isDevelopment = process.env.NODE_ENV !== 'production'
 
 // An abort Controller for downloads
@@ -25,34 +20,49 @@ let controller = null;
 //let controller = new AbortController();
 controller;
 
-// Bad thing, but need to disable cert checks, since connecting via ip
-// to a cert issued for plex.direct
-app.commandLine.appendSwitch('ignore-certificate-errors', 'true');
-
 // Keep a global reference of the window object, if you don't, the window will
 // be closed automatically when the JavaScript object is garbage collected.
 let win
 
-// Scheme must be registered before the app is ready
-protocol.registerSchemesAsPrivileged([{scheme: 'app', privileges: { secure: true, standard: true } }])
+ipcMain.on('desktop-info', event => {
+  event.returnValue = {
+    name: app.getName(), version: app.getVersion(), packaged: app.isPackaged,
+    userData: app.getPath('userData'), home: app.getPath('home'),
+    documents: app.getPath('documents'), resources: process.resourcesPath
+  }
+})
+ipcMain.handle('message-box', (_, options) => dialog.showMessageBox(win, options))
+ipcMain.on('native-dialog', (event, method, options) => {
+  const methods = ['showMessageBoxSync', 'showOpenDialogSync', 'showSaveDialogSync']
+  event.returnValue = methods.includes(method) ? dialog[method](win, options) : null
+})
+ipcMain.on('app-menu', (_, template) => {
+  for (const group of template) {
+    for (const item of group.submenu) {
+      if (Number.isInteger(item.actionId)) {
+        item.click = () => win.webContents.send('menu-action', item.actionId)
+      }
+    }
+  }
+  Menu.setApplicationMenu(Menu.buildFromTemplate(template))
+})
 
 function createWindow () {
   // Create the browser window.
   win = new BrowserWindow({ width: 1024, height: 768, icon: __dirname + "/../src/assets/WebTools-512.png", webPreferences: {
     nodeIntegration: true,
     contextIsolation: false,
-    webSecurity: false,
-    enableRemoteModule: true
+    webSecurity: true
   } })
 
-  if (process.env.WEBPACK_DEV_SERVER_URL) {
+  win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
+  win.webContents.on('will-navigate', event => event.preventDefault())
+  if (isDevelopment && process.env.WEBPACK_DEV_SERVER_URL) {
     // Load the url of the dev server if in development mode
     win.loadURL(process.env.WEBPACK_DEV_SERVER_URL)
     if (!process.env.IS_TEST) win.webContents.openDevTools({'mode': 'undocked'})
   } else {
-    createProtocol('app')
-    // Load the index.html when not in development
-    win.loadURL('app://./index.html')
+    win.loadFile(require('path').join(__dirname, 'index.html'))
   }
 
   win.on('closed', () => {
@@ -101,10 +111,6 @@ app.on('ready', async () => {
       console.error('Vue Devtools failed to install:', e.toString())
     }
   }
-  // Open system Dialog
-  ipcMain.handle('dialog', (event, method, params) => {
-    dialog[method](params);
-  });
   Menu.setApplicationMenu(null)
   createWindow()
 })
@@ -130,16 +136,11 @@ const fs = require('fs');
 ipcMain.on('downloadFile', function (event, data) {
   const filePath = data.filePath;
   const item = data.item;
-  const https = require('https');
-  const agent = new https.Agent({
-    rejectUnauthorized: false
-  });
   axios({
     method: 'GET',
     url: item,
     headers: data.header,
     responseType: 'stream',
-    httpsAgent: agent
   }).then((response) => {
     response.data.pipe(fs.createWriteStream(filePath))
     response.data.on('end', () => {
@@ -164,11 +165,7 @@ ipcMain.on('downloadMediaAbort', function () {
 })
 
 ipcMain.on('downloadMedia', function (event, data) {
-  const https = require('https');
   this.controller = null;
-  const agent = new https.Agent({
-    rejectUnauthorized: false
-  });
   let targetStream;
   if ( data.header["Range"] == 0){
     targetStream = fs.createWriteStream(data.targetFile);
@@ -189,7 +186,6 @@ ipcMain.on('downloadMedia', function (event, data) {
     url: data.url,
     headers: data.header,
     responseType: 'stream',
-    httpsAgent: agent,
     signal: controller.signal,
     maxRate: [
       maxrateLimit * 1024 * 1024 , // upload limit,

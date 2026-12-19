@@ -1,0 +1,26 @@
+{
+  "name": "webtools-ng-linux-build",
+  "version": "1.0.0",
+  "private": true,
+  "devDependencies": {
+    "axios": "1.22.0",
+    "css-loader": "7.1.5",
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0",
+    "electron-log": "4.4.8",
+    "electron-store": "8.2.0",
+    "exceljs": "4.4.0",
+    "filesize": "8.0.7",
+    "jsonpath-plus": "10.4.0",
+    "style-loader": "4.0.0",
+    "vue": "2.7.16",
+    "vue-i18n": "8.28.2",
+    "vue-loader": "15.11.1",
+    "vue-template-compiler": "2.7.16",
+    "webpack": "5.114.1"
+  },
+  "scripts": {
+    "build": "node build.cjs && node package.cjs",
+    "test": "electron smoke.cjs"
+  }
+}

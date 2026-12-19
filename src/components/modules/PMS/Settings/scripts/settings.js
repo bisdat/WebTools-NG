@@ -9,7 +9,6 @@ import {wtconfig, wtutils} from '../../../General/wtutils';
 import i18n from '../../../../../i18n';
 import store from '../../../../../store';
 
-i18n, wtconfig, wtutils, store
 
 
 const pmssettings = new class PMSSettings {

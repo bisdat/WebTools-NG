@@ -62,7 +62,7 @@
                 :description="$t('Common.Login.TokenPrompt')"
                 :label="$t('Common.Login.Token')"
                 label-for="token-1">
-                  <b-form-input id="token-1" v-model="input.token" trim></b-form-input>
+                  <b-form-input type="password" id="token-1" v-model="input.token" trim></b-form-input>
               </b-form-group>
             </b-tab>
           </b-tabs>
@@ -101,7 +101,7 @@ export default {
       checkbox: isRemember,
       input: {
         username: userName,
-        password: wtconfig.get('Developer.password', ""),
+        password: "",
         token: ""
       },
     }

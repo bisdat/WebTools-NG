@@ -9,6 +9,7 @@ module.exports = {
       enableInSFC: false
     },
     electronBuilder: {
+      customFileProtocol: "./",
       builderOptions: {
         appId: "com.webtools.webtools-ng",
         artifactName: "${productName}-${version}.${env.AppRev}.${ext}",
@@ -18,7 +19,7 @@ module.exports = {
         "extraResources": [
           {
             "from": "./public/locales",
-            "to": "locales"
+            "to": "webtools-locales"
           },
           {
             "from": "./public/version.json",
