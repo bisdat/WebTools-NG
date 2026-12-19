@@ -86,15 +86,18 @@ const ptv = new class PTV {
 
     async checkServerConnect(server) {
         log.verbose(`[plextv.js] (checkServerConnect) Checking address for server: ${server.name}`);
+        const attempt = this.connectionAttempt = Symbol();
+        store.commit('UPDATE_SELECTED_SERVER_ADDRESS', '');
         // Set WaitState
         store.commit("UPDATE_PLEX_SELECTED_SERVER_STATUS", true);
         let PMSAddress = '';
         let local = false;
         // Start with the local address check first
         for (var i = 0; i < server.connections.length; i++) {
+            if (local || this.connectionAttempt !== attempt) break;
             let val = server.connections[i];
             log.verbose(`[plextv.js] (checkServerConnect) Checking: ${val.protocol}://${val.address}:${val.port}`);
-            let baseurl = val.protocol + '://' + val.address + ':' + val.port;
+            let baseurl = val.uri || val.protocol + '://' + val.address + ':' + val.port;
             await axios.get(baseurl + '/identity', {
                 headers: {
                     Accept: 'application/json'
@@ -143,6 +146,7 @@ const ptv = new class PTV {
                 }
             )
         }
+        if (this.connectionAttempt !== attempt) return;
         log.info(`[plextv.js] (checkServerConnect)Returning valid address as: ${PMSAddress}`)
         store.commit("UPDATE_SELECTED_SERVER_ADDRESS", PMSAddress);
         store.commit("UPDATE_PLEX_SELECTED_SERVER_STATUS", false);

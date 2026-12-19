@@ -21,6 +21,7 @@ app.on('browser-window-created',(_,win)=>{
       text: document.body.innerText.slice(0,120)
     })`)
     console.log('Smoke result',JSON.stringify(result))
+    try { await require('./dashboard-smoke.cjs')(win.webContents) } catch (error) { console.error('Dashboard failed',error.message); app.exit(1); return }
     app.exit(result.login && result.width ? 0 : 1)
   })
 })
