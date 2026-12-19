@@ -44,7 +44,6 @@
   import store from '../../../store';
   import { wtconfig, wtutils } from '../General/wtutils';
 
-  i18n, store, wtconfig
 
   const log = require("electron-log");
   export default {

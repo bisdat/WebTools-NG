@@ -1,3 +1,5 @@
+> **Bazzite fork** · [Build and test the Linux AppImage](script/linux/README.md). This build checks only releases published by bisdat/WebTools-NG. The upstream download badges below refer to the original project.
+
 # ![Logo](https://github.com/WebTools-NG/WebTools-NG/blob/master/wiki/icons/webtools-48-ng.png) WebTools-NG
 
 [![GitHub issues](https://img.shields.io/github/issues/WebTools-NG/WebTools-NG.svg?style=flat)](https://github.com/WebTools-NG/WebTools-NG/issues)

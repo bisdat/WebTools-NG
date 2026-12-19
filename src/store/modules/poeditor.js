@@ -31,6 +31,7 @@ const mutations = {
 const qs = require('querystring')
 const actions = {
     async fetchPOEContrib({ commit }) {
+      if (!api_token) return;
           const config = {
             headers: headers
           }
@@ -50,6 +51,7 @@ const actions = {
               });
     },
     async fetchPOELang({ commit }) {
+      if (!api_token) return;
       const config = {
         headers: headers
       }

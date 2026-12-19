@@ -1,5 +1,4 @@
 import axios from 'axios';
-import router from '../../router'
 import {wtutils, dialog} from '../../components/modules/General/wtutils'
 import i18n from '../../i18n';
 
@@ -93,15 +92,12 @@ const actions = {
   loginToPlex({ commit }, payload){
     log.info("[plextv.js] (loginToPlex) loginToPlex called")
     if (payload.token === ""){
-      var url = `${wtutils.plexTVApi}v2/users/signin`;
-      url = url + '?login=' + require('querystring').escape(payload.username);
-      url = url + '&password=' + require('querystring').escape(payload.password);
-      if ( payload.twoFA ){
-        url = url + '&verificationCode=' + payload.twoFA
-      }
+      const data = { login: payload.username, password: payload.password };
+      if (payload.twoFA) data.verificationCode = payload.twoFA;
       axios({
         method: 'POST',
-        url: url,
+        url: wtutils.plexTVApi + 'v2/users/signin',
+        data,
         headers: wtutils.PMSHeader
       })
         .then(function (response) {
@@ -112,7 +108,7 @@ const actions = {
           commit('UPDATE_PLEXNAME', response.data.username);
           commit('UPDATE_MeId', response.data.id);
           commit('UPDATE_Features', response.data.subscription.features);
-          router.replace({name: "home"});
+          require('../../router').default.replace({name: "home"});
       })
         .catch(function (error) {
           if (error.response) {
@@ -159,7 +155,8 @@ const actions = {
   loginToPlexWithToken({ commit }, payload){
     log.info("[plextv.js] (loginToPlexWithToken) loginToPlex called, using a Token");
     let header = wtutils.PMSHeader;
-    const url = 'https://plex.tv/users/sign_in.json?X-Plex-Token=' + payload.token;
+    header['X-Plex-Token'] = payload.token;
+    const url = 'https://plex.tv/users/sign_in.json';
     axios({
       method: 'POST',
       url: url,
@@ -173,7 +170,7 @@ const actions = {
         commit('UPDATE_PLEXNAME', response.data.user.username);
         commit('UPDATE_MeId', response.data.user.id);
         commit('UPDATE_Features', response.data.user.subscription.features);
-        router.replace({name: "home"});
+        require('../../router').default.replace({name: "home"});
     })
       .catch(function (error) {
          if (error.response) {

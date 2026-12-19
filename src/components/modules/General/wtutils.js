@@ -9,10 +9,15 @@ that we use in our solution.
 
 const log = require('electron-log');
 console.log = log.log;
-const electron = require('electron');
+const { app, ipcRenderer } = require('electron');
+const desktop = app ? {
+    name: app.getName(), version: app.getVersion(), packaged: app.isPackaged,
+    home: app.getPath('home'), documents: app.getPath('documents'),
+    userData: app.getPath('userData'), resources: process.resourcesPath
+} : ipcRenderer.sendSync('desktop-info');
 // User Config
 const Store = require('electron-store');
-const wtconfig = new Store({ name: (electron.app || electron.remote.app).getName() });
+const wtconfig = new Store({ name: desktop.name });
 
 const wtutils = new class WTUtils {
 
@@ -24,9 +29,10 @@ const wtutils = new class WTUtils {
     envVarLocal( envName ){
         // This will return the value of a line defined in /locales/.env.local
         const { readFileSync } = require('fs');
+        if (!require('fs').existsSync(wtutils.Home + '/locales/.env.local')) return '';
         const data = readFileSync( wtutils.Home + '/locales/.env.local', 'utf8').split(/[\n\r]/);
         const matches = data.filter(s => s.includes(envName));
-        const retval = matches[0].split('=')[1];
+        const retval = matches.length ? matches[0].split('=').slice(1).join('=') : '';
         return retval;
     }
 
@@ -117,7 +123,7 @@ const wtutils = new class WTUtils {
     }
 
     get isDev() {
-        return require('electron-is-dev');
+        return !desktop.packaged;
     }
 
     get isMac() {
@@ -133,19 +139,19 @@ const wtutils = new class WTUtils {
     }
 
     get Home() {
-      return (electron.app || electron.remote.app).getPath('userData');
+      return desktop.userData;
     }
 
     get UserHomeDir() {
-        return (electron.app || electron.remote.app).getPath('home');
+        return desktop.home;
     }
 
     get UserDocFld() {
-        return (electron.app || electron.remote.app).getPath('documents');
+        return desktop.documents;
     }
 
     get AppName() {
-        return (electron.app || electron.remote.app).name;
+        return desktop.name;
     }
 
     /*
@@ -156,11 +162,11 @@ const wtutils = new class WTUtils {
     }
 
     get AppVersion() {
-        return (electron.app || electron.remote.app).getVersion() + '.' + this.Rev;
+        return desktop.version + '.' + this.Rev;
     }
 
     get ShortAppVersion() {
-        return (electron.app || electron.remote.app).getVersion();
+        return desktop.version;
     }
 
     get LangFiles() {
@@ -199,27 +205,7 @@ const wtutils = new class WTUtils {
     this is a new version of our app
      */
     MoveToHome() {
-        var localHome = '';
-        if (wtutils.isDev)
-        {
-            if (wtutils.isWindows)
-            {
-                localHome = __dirname.replace('node_modules\\electron\\dist\\resources\\electron.asar\\renderer', 'public/locales');
-            }
-            else if (wtutils.isMac)
-            {
-                localHome = __dirname.replace('node_modules/electron/dist/Electron.app/Contents/Resources/electron.asar/renderer', 'public/locales');
-            }
-            else
-            {
-                localHome = __dirname.replace('node_modules/electron/dist/resources/electron.asar/renderer', 'public/locales');
-
-            }
-        }
-        else
-        {
-            localHome = __dirname.replace('app.asar', 'locales');
-        }
+        const localHome = desktop.packaged ? require('path').join(desktop.resources, 'webtools-locales') : require('path').resolve('public/locales');
         var last = wtconfig.get('General.transfilescopied', "0")
         if (!(last == wtutils.AppVersion))
         {
@@ -236,9 +222,7 @@ const wtutils = new class WTUtils {
                 var SourceFile = localHome + '/' + items[i];
                 var TargetFile = TargetDir + '/' + items[i];
                 log.debug('[wtutils.js] (MoveToHome) Copying ' + SourceFile + ' to ' + TargetFile);
-                fs.copyFile(SourceFile, TargetFile, err => {
-                    if (err) return console.error(err)
-                });
+                fs.copyFileSync(SourceFile, TargetFile);
             }
             wtconfig.set('General.transfilescopied', wtutils.AppVersion)
         }
@@ -556,9 +540,6 @@ const dialog = new class Dialog {
     AboutWindow(Title, OKLabel, CopyLabel, aboutInformation)
     {
         log.debug('Open AboutWindow Dialog')
-        const {remote} = require('electron'),
-        dialog = remote.dialog,
-        WIN = remote.getCurrentWindow();
         let options = {
             buttons: [OKLabel, CopyLabel],
             title: Title,
@@ -567,16 +548,13 @@ const dialog = new class Dialog {
             type: 'info',
             noLink: true
         }
-        let aboutWindow = dialog.showMessageBox(WIN, options)
+        let aboutWindow = ipcRenderer.invoke('message-box', options)
         return aboutWindow
     }
 
     ShowMsg(Title, OKLabel, MsgHeader, Msg, Type)
     {
         log.debug(`[wtutils.js] (ShowMsg) Open ShowMsg Dialog`);
-        const {remote} = require('electron'),
-        dialog = remote.dialog,
-        WIN = remote.getCurrentWindow();
         let options = {
             buttons: [OKLabel],
             title: MsgHeader,
@@ -585,23 +563,19 @@ const dialog = new class Dialog {
             type: Type,
             noLink: true
         }
-        let showMsgWindow = dialog.showMessageBox(WIN, options)
+        let showMsgWindow = ipcRenderer.invoke('message-box', options)
         return showMsgWindow
     }
 
     OpenDirectory(Title, OKLabel)
     {
         log.debug('[wtutils.js] (OpenDirectory) - Start OpenDirectory Dialog')
-       // const {remote, app} = require('electron'),
-       const {remote} = require('electron'),
-        dialog = remote.dialog,
-        WIN = remote.getCurrentWindow();
         let options = {
             properties:["openDirectory"],
             buttonLabel : OKLabel,
             title: Title
         }
-        let dirName = dialog.showOpenDialogSync(WIN, options)
+        let dirName = ipcRenderer.sendSync('native-dialog', 'showOpenDialogSync', options)
         log.debug('[wtutils.js] (OpenDirectory) - Returned directoryname is: ' + dirName)
         return dirName
     }
@@ -609,9 +583,6 @@ const dialog = new class Dialog {
     SelectFile(Title, OKLabel, filter, defaultPath)
     {
         log.debug('Start SelectFile Dialog');
-        const {remote} = require('electron'),
-        dialog = remote.dialog,
-        WIN = remote.getCurrentWindow();
         let options = {
             properties:["openFile"],
             buttonLabel : OKLabel,
@@ -619,16 +590,13 @@ const dialog = new class Dialog {
             filters: filter,
             defaultPath: defaultPath
         }
-        let fileName = dialog.showOpenDialogSync(WIN, options);
+        let fileName = ipcRenderer.sendSync('native-dialog', 'showOpenDialogSync', options);
         log.debug('Returned filename is: ' + fileName)
         return fileName
     }
 
     SaveFile(title, defaultPath, OKLabel) {
         log.debug('Start SaveFile Dialog')
-        const {remote} = require('electron'),
-        dialog = remote.dialog,
-        WIN = remote.getCurrentWindow();
         let options = {
             //Placeholder 1 (Not on Linux)
             title: title,
@@ -642,127 +610,49 @@ const dialog = new class Dialog {
                 {name: 'All Files', extensions: ['*']}
             ]
             }
-        let filename = dialog.showSaveDialogSync(WIN, options)
+        let filename = ipcRenderer.sendSync('native-dialog', 'showSaveDialogSync', options)
         log.debug('Returned filename is: ' + filename)
         return filename
     }
 
     ShowMsgBox(message, type, title, buttons){
-        const {remote} = require('electron'),
-        dialog = remote.dialog,
-
-        WIN = remote.getCurrentWindow();
         let options = {
             message: message,
             type: type,
             title: title,
             buttons: buttons
         }
-        return dialog.showMessageBoxSync(WIN, options);
+        return ipcRenderer.sendSync('native-dialog', 'showMessageBoxSync', options);
     }
 }
 
-const github = new class GitHub {
-    constructor() {
-        this.releaseUrl = 'https://api.github.com/repos/WebTools-NG/WebTools-NG/releases';
-        this.changeLogUrl = 'https://raw.githubusercontent.com/WebTools-NG/WebTools-NG/master/CHANGELOG.md'
+const {api, repo, selectUpdate} = require('./releases');
+const github = {
+    async ChangeLog() {
+        try {
+            const url = 'https://raw.githubusercontent.com/' + repo + '/master/CHANGELOG.md';
+            const {data} = await require('axios').get(url, {timeout: 5000});
+            const section = data.split(/^## V/im).slice(1).find(text =>
+                text.split(/\s/)[0] === wtutils.ShortAppVersion);
+            if (!section) return [];
+            return ('V' + section.trim()).replace(/\([^)]*\)/g, '')
+                .replaceAll('* [', '').replaceAll(']', '').split('\n');
+        } catch {
+            log.warn('Fork release notes unavailable');
+            return [];
+        }
+    },
+
+    async Releases() {
+        try {
+            const {data} = await require('axios').get(api, {timeout: 5000, maxRedirects: 0});
+            return selectUpdate(data, wtutils.ShortAppVersion,
+                wtconfig.get('Update.Beta', false), wtconfig.get('Update.SkipVer', ''));
+        } catch {
+            log.warn('Fork release check unavailable');
+            return null;
+        }
     }
-
-    // Get the changelog from GitHub
-    async ChangeLog(){
-        log.debug('Fetching Github Release Note')
-
-        const axios = require('axios');
-        //let html = '';
-        var resp;
-        await axios(this.changeLogUrl)
-            .then(response => {
-                this.data = response.data;
-//                resp = this.data.split("## ")[1];
-//                resp = resp.split('## ')[0];
-                resp = this.data;
-            })
-            .catch(console.error);
-            // Cut so we only show this version
-            //var ShortAppVersion = '0.3.11';
-            var ShortAppVersion = wtutils.ShortAppVersion;
-            resp = resp.substring(resp.indexOf("## V" + ShortAppVersion));
-            resp = resp.substring(0, resp.indexOf("## V", 2));
-            // Remove link from lines
-            const regex = /\([^)]*\)/ig;
-            resp = resp.replaceAll(regex, '');
-            // Remove * and []
-            resp = resp.replaceAll('* [', '').replaceAll(']','');
-            // Split into an array
-            resp = resp.split("\n");
-            return resp;
-        }
-
-    // Get the releases from GitHub
-    async Releases(){
-        log.debug('[wtutils.js] (Releases) Checking for Github updates')
-        const fetch = require('node-fetch');
-        const response = await fetch(this.releaseUrl);
-        const releases = await response.json();
-        const rels = {};
-        rels['beta'] = false;
-        rels['rel'] = false;
-        rels['betadate'] = false;
-        rels['reldate'] = false;
-        rels['betadateFull'] = false;
-        rels['reldateFull'] = false;
-
-        for(var i = 0; i < releases.length; i++)
-        {
-            if (rels['beta'] && rels['rel'])
-            {
-                break;
-            }
-            if (!rels['beta'] && releases[i].prerelease){
-                log.verbose(`[wtutils.js] (Releases) Found beta version ${releases[i].tag_name}`)
-                rels['betaver'] = releases[i].tag_name;
-                rels['beta'] = true;
-                rels['betaname'] = releases[i].name;
-                rels['betaurl'] = releases[i].html_url;
-                rels['betadate'] = releases[i].published_at.substring(0, 10);
-                rels['betadateFull'] = releases[i].published_at;
-            }
-            else if (!rels['rel'] && !releases[i].prerelease){
-                log.verbose(`[wtutils.js] (Releases) Found release version ${releases[i].tag_name}`)
-                rels['relver'] = releases[i].tag_name;
-                rels['rel'] = true;
-                rels['relname'] = releases[i].name;
-                rels['relurl'] = releases[i].html_url;
-                rels['relurl'] = releases[i].html_url;
-                rels['reldate'] = releases[i].published_at.substring(0, 10);
-                rels['reldateFull'] = releases[i].published_at;
-            }
-        }
-        // If not present, set to zerro
-        if (!rels['reldateFull']){
-            rels['reldateFull'] = 0;
-        }
-        // If not present, set to zerro
-        if (!rels['betadateFull']){
-            rels['betadateFull'] = 0;
-        }
-        var s1 = '';
-        if (rels['betaver']){
-            if (rels['betaver'].toUpperCase().startsWith('V'))
-            {
-                s1 = rels['betaver'];
-                rels['betaver'] = s1.substring(1);
-            }
-        }
-        if (rels['relver']){
-            if (rels['relver'].toUpperCase().startsWith('V'))
-            {
-                s1 = rels['relver'];
-                rels['relver'] = s1.substring(1);
-            }
-        }
-        return rels;
-    }
-}
+};
 
 export {wtutils, wtconfig, dialog, github};
