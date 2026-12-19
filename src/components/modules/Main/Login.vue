@@ -4,7 +4,7 @@
     <b-col id="login-column" col md="6">
       <b-col id="login-box" col md="12">
         <div>
-          <b-tabs content-class="mt-3">
+          <b-tabs v-model="tab" content-class="mt-3">
             <b-tab v-bind:title=this.titleUser active>
               <b-alert id=User show variant="info" class="rounded-0">
                 <b-row>
@@ -37,14 +37,6 @@
                 label-for="input-1">
                   <b-form-input id="input-3" v-model="input.twoFA" trim></b-form-input>
               </b-form-group>
-              <b-form-group>
-                <b-form-checkbox
-                  id="checkbox-1"
-                  v-model="checkbox"
-                  name="checkbox-1">
-                  {{ $t('Common.Login.UsernameSave') }}
-                </b-form-checkbox>
-              </b-form-group>
             </b-tab>
             <b-tab v-bind:title=this.titleToken>
               <b-alert id="alert" show variant="info" class="rounded-0">
@@ -58,7 +50,7 @@
                 </b-row>
               </b-alert>
               <b-form-group
-                id="token-1"
+                id="token-group"
                 :description="$t('Common.Login.TokenPrompt')"
                 :label="$t('Common.Login.Token')"
                 label-for="token-1">
@@ -67,7 +59,10 @@
             </b-tab>
           </b-tabs>
         </div>
-        <b-button type="submit"  variant="primary" v-on:click="plexLogin()">{{ $t('Common.Login.LoginBtn') }}</b-button>
+        <b-form-checkbox v-model="remember" :disabled="busy" class="mb-2">Keep me signed in on this computer</b-form-checkbox>
+        <b-alert :show="Boolean(message)" variant="warning">{{ message }}</b-alert>
+        <b-button v-if="retry" :disabled="busy" @click="restore">Retry saved sign-in</b-button>
+        <b-button :disabled="busy" type="submit"  variant="primary" v-on:click="plexLogin()">{{ $t('Common.Login.LoginBtn') }}</b-button>
       </b-col>
     </b-col>
   </b-row>
@@ -78,73 +73,46 @@
 
 
 <script>
-import store from '../../../store';
-import { wtutils, wtconfig } from '../General/wtutils';
-const log = require('electron-log');
-console.log = log.log;
-log.transports.file.fileName = wtutils.logFileName;
-
-var userName = "";
-
-let isRemember = false
-if(wtconfig.get('General.rememberlastusername')){
-  userName = wtconfig.get('General.username')
-  isRemember = true
-}
-
+const {ipcRenderer} = require('electron');
 export default {
   name: 'Login',
   data() {
     return {
-      titleUser: this.$t("Common.Login.TitleUsr"),
-      titleToken: this.$t("Common.Login.TitleToken"),
-      checkbox: isRemember,
-      input: {
-        username: userName,
-        password: "",
-        token: ""
-      },
-    }
+      titleUser: this.$t('Common.Login.TitleUsr'),
+      titleToken: this.$t('Common.Login.TitleToken'),
+      tab: 0, remember: true, busy: false, message: '', retry: false,
+      input: {username: '', password: '', twoFA: '', token: ''}
+    };
   },
-  created() {
-    if (this.$store.getters.getAuthToken != ''){
-      log.verbose(`[login.vue] (created) We have an Auth Token from cli or dev option`)
-      store.dispatch('loginToPlexWithToken', {
-      token: this.$store.getters.getAuthToken
-      })
-    }
-  },
+  created() { this.restore(); },
   methods: {
-    onEnter: function() {
-       this.plexLogin();
+    onEnter() { this.plexLogin(); },
+    async restore() {
+      if (this.busy) return;
+      this.busy = true;
+      this.message = 'Checking saved sign-in…';
+      try {
+        const token = await ipcRenderer.invoke('plex-session-read');
+        this.message = token ? await this.$store.dispatch('loginToPlex', {token, remember:true, restore:true}) : '';
+        this.retry = Boolean(this.message && !this.message.includes('expired'));
+      } catch {
+        this.message = 'Cannot access saved sign-in. Check the desktop keyring.';
+        this.retry = true;
+      } finally { this.busy = false; }
     },
-    plexLogin(){
-      store.dispatch('loginToPlex', {
-      username: this.input.username,
-      password: this.input.password,
-      twoFA: this.input.twoFA,
-      token: this.input.token
-      })
-
-      if(this.checkbox){
-        log.verbose(`Save username is: ${this.checkbox}`)
-        wtconfig.set('General.rememberlastusername', true )
-        wtconfig.set('General.username', this.input.username)
-      } else {
-        log.verbose(`Save username is: ${this.checkbox}`)
-        wtconfig.set('General.rememberlastusername', false )
-      }
-    },
-    danger(){
-       this.$buefy.toast.open({
-                    duration: 3000,
-                    message: "Wrong password or username",
-                    type: 'is-danger'
-                })
+    async plexLogin() {
+      if (this.busy) return;
+      this.busy = true;
+      try {
+        const credentials = this.tab ? {token: this.input.token} : {...this.input, token:''};
+        if (this.tab && !credentials.token) { this.message = 'Enter your Plex token.'; return; }
+        this.message = await this.$store.dispatch('loginToPlex', {...credentials, remember:this.remember});
+      } catch {
+        this.message = 'Sign-in failed. Check your desktop keyring and retry.';
+      } finally { this.busy = false; }
     }
   }
-  }
-
+}
 </script>
 
 

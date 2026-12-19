@@ -13,7 +13,7 @@ build({
     directories: {app: path.join(output,'app'), output},
     npmRebuild: false,
     extraResources: [{from:path.join(projectDir,'public/locales'),to:'webtools-locales',filter:['*.json']}],
-    linux: {syncDesktopName:true,category:'Utility',icon:path.join(projectDir,'src/assets/WebTools-512.png')},
+    linux: {syncDesktopName:true,category:'Utility',icon:path.join(projectDir,'src/assets/plex-app-icon.png')},
     artifactName: 'WebTools-NG-${version}-${arch}.AppImage'
   }
 }).catch(err => {console.error(err); process.exitCode=1})

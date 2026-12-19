@@ -49,7 +49,10 @@ ipcMain.on('app-menu', (_, template) => {
 
 function createWindow () {
   // Create the browser window.
-  win = new BrowserWindow({ width: 1024, height: 768, icon: __dirname + "/../src/assets/WebTools-512.png", webPreferences: {
+  const icon = process.platform === 'linux' && app.isPackaged
+    ? require('path').join(app.getAppPath(), 'webtools-ng.png')
+    : undefined
+  win = new BrowserWindow({ width: 1024, height: 768, icon, webPreferences: {
     nodeIntegration: true,
     contextIsolation: false,
     webSecurity: true
@@ -86,6 +89,10 @@ app.on('window-all-closed', () => {
   }
 })
 
+ipcMain.on('reset-session-window', event => {
+  if (win && event.sender === win.webContents) win.webContents.reload()
+})
+
 ipcMain.on('close-me', () => {
   log.info('I have been reset');
   app.quit()
@@ -110,6 +117,18 @@ app.on('ready', async () => {
     } catch (e) {
       console.error('Vue Devtools failed to install:', e.toString())
     }
+  }
+  const vault = require('./plex-session').sessionVault(app.getPath('userData'), require('electron').safeStorage)
+  for (const operation of ['save', 'read', 'clear']) {
+    ipcMain.handle('plex-session-' + operation, async (event, token) => {
+      if (!win || event.sender !== win.webContents || event.senderFrame !== win.webContents.mainFrame)
+        throw Error('Untrusted sender')
+      try {
+        return await vault[operation](token)
+      } catch {
+        throw Error('Desktop keyring or saved session unavailable')
+      }
+    })
   }
   Menu.setApplicationMenu(null)
   createWindow()
